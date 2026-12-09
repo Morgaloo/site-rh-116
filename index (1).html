@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recrutement | Installation N°116</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #0e1116;
+    --card: #171b22;
+    --border: #2a303b;
+    --text: #e6e9ef;
+    --muted: #8b93a1;
+    --accent: #3b82f6;
+    --ok: #22c55e;
+    --ko: #ef4444;
+    --wait: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    border-bottom: 1px solid var(--border); padding: 16px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 1.1rem; letter-spacing: .05em; }
+  header h1 span { color: var(--accent); }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px; }
+  .hidden { display: none !important; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 20px;
+  }
+  h2 { margin-top: 0; }
+  h3 { margin: 0 0 6px; }
+  label { display: block; margin: 14px 0 6px; font-size: .9rem; color: var(--muted); }
+  input, select, textarea {
+    width: 100%; padding: 10px 12px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font: inherit;
+  }
+  textarea { min-height: 100px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); }
+
+  .btn {
+    background: var(--accent); color: #fff; border: 0; padding: 11px 20px;
+    border-radius: 8px; cursor: pointer; font: inherit; margin-top: 18px;
+  }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.secondary { background: var(--border); }
+  .ghost, .back {
+    background: none; border: 1px solid var(--border); color: var(--text);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit;
+  }
+  .back { margin-bottom: 16px; }
+
+  .msg { margin-top: 14px; padding: 10px 14px; border-radius: 8px; display: none; }
+  .msg.ok { display: block; background: #14301f; color: var(--ok); }
+  .msg.err { display: block; background: #3a1717; color: var(--ko); }
+  .meta { color: var(--muted); font-size: .85rem; }
+
+  /* Accueil */
+  .hero { text-align: center; padding: 8vh 0; }
+  .title { font-size: clamp(2.2rem, 7vw, 4rem); margin: 0 0 40px; }
+  .choices { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+  .big {
+    background: var(--card); color: var(--text); border: 2px solid var(--border);
+    border-radius: 14px; padding: 26px 40px; font-size: 1.25rem; font-weight: 600;
+    cursor: pointer; min-width: 260px; transition: .15s;
+  }
+  .big:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+  /* Recrutements */
+  .rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .rec-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; display: flex; flex-direction: column;
+  }
+  .rec-card p { flex: 1; margin: 0; }
+  .rec-card.closed { opacity: .6; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+
+  /* Recruteur */
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .topbar .btn { margin: 0; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .chips button {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 14px; border-radius: 99px; cursor: pointer; font: inherit;
+  }
+  .chips button.active { border-color: var(--accent); color: var(--accent); }
+  .chips.tabs button.s-accepte.active { border-color: var(--ok); color: var(--ok); }
+  .chips.tabs button.s-refuse.active { border-color: var(--ko); color: var(--ko); }
+  .chips.tabs button.s-en_attente.active { border-color: var(--wait); color: var(--wait); }
+
+  .cand { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+  .cand-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .cand-head strong { font-size: 1.05rem; }
+  .badge { padding: 3px 10px; border-radius: 99px; font-size: .8rem; font-weight: 600; }
+  .badge.en_attente { background: #3a2b0c; color: var(--wait); }
+  .badge.accepte { background: #14301f; color: var(--ok); }
+  .badge.refuse { background: #3a1717; color: var(--ko); }
+  .qa { margin: 12px 0; }
+  .qa .q { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+  .qa .r { white-space: pre-wrap; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .actions button { padding: 8px 14px; border-radius: 8px; border: 0; cursor: pointer; color: #fff; font: inherit; }
+  .actions .a { background: var(--ok); }
+  .actions .r { background: var(--ko); }
+  .actions .w { background: var(--wait); }
+  .actions .n { background: var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>INSTALLATION <span>N°116</span> · RESSOURCES HUMAINES</h1>
+  <button id="btnHome" class="ghost hidden">Accueil</button>
+</header>
+
+<main>
+
+  <!-- ACCUEIL -->
+  <section id="viewHome" class="hero">
+    <h2 class="title">Qui êtes-vous ?</h2>
+    <div class="choices">
+      <button class="big" id="btnMembre">Membre de la fondation</button>
+      <button class="big" id="btnRecruteur">Recruteur</button>
+    </div>
+  </section>
+
+  <!-- MEMBRE : liste des recrutements -->
+  <section id="viewMembre" class="hidden">
+    <button class="back" data-go="Home">← Retour</button>
+    <h2>Recrutements</h2>
+    <div id="recGrid" class="rec-grid"></div>
+  </section>
+
+  <!-- MEMBRE : formulaire -->
+  <section id="viewForm" class="hidden">
+    <button class="back" id="backToMembre">← Retour aux recrutements</button>
+    <div class="card">
+      <h2 id="formTitle"></h2>
+      <p id="formDesc" class="meta"></p>
+      <form id="formCandidature">
+        <div id="formFields"></div>
+        <button class="btn" id="btnEnvoyer" type="submit">Envoyer ma candidature</button>
+        <div id="msgCandidature" class="msg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- RECRUTEUR : connexion -->
+  <section id="viewLogin" class="hidden">
+    <button class="back" data-go="Home">← Retour</button>
+    <div class="card" style="max-width:440px;margin:0 auto">
+      <h2>Espace recruteur</h2>
+      <form id="formLogin">
+        <label for="identifiant">Identifiant (celui que tu choisis)</label>
+        <input id="identifiant" required maxlength="40" autocomplete="nickname">
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" required autocomplete="current-password">
+        <button class="btn" type="submit">Se connecter</button>
+        <div id="msgLogin" class="msg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- RECRUTEUR : tableau de bord -->
+  <section id="viewRecruteur" class="hidden">
+    <div class="topbar">
+      <div>Connecté : <strong id="nomRecruteur"></strong></div>
+      <button class="btn secondary" id="btnLogout">Se déconnecter</button>
+    </div>
+    <div id="chipsRec" class="chips"></div>
+    <div id="chipsStatut" class="chips tabs"></div>
+    <div id="liste"></div>
+  </section>
+
+</main>
+
+<script>
+  // =====================================================
+  //  CONFIG SUPABASE
+  // =====================================================
+  const SUPABASE_URL = "https://rjbzaoljigrqijsgqyac.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_OaUq9HBvmrPU_JTU6V3O6A_e9aJ9w5J";
+  // Compte Supabase commun aux recruteurs (le mot de passe est celui que tu choisis)
+  const RECRUITER_EMAIL = "recruteur@installation116.com";
+
+  // =====================================================
+  //  TES RECRUTEMENTS ET QUESTIONS (à modifier ici)
+  //  - id : court, sans espace ni accent, ne jamais le changer ensuite
+  //  - ouvert : false pour fermer un recrutement
+  //  - type d'une question : "text", "textarea", "number" ou "select"
+  //    (pour "select", ajoute options: ["Oui", "Non"])
+  // =====================================================
+  const Q_MOTIV = { label: "Pourquoi veux-tu rejoindre ce service ?", type: "textarea" };
+  const Q_EXP   = { label: "Ton expérience dans ce domaine", type: "textarea" };
+  const Q_DISPO = { label: "Tes disponibilités (jours et horaires)", type: "text" };
+
+  const RECRUTEMENTS = [
+    {
+      id: "securitaire", nom: "Sécuritaire", ouvert: true,
+      description: "Protection et sécurité de l'Installation.",
+      questions: [
+        Q_MOTIV, Q_EXP,
+        { label: "As-tu lu le règlement de la sécurité ?", type: "select", options: ["Oui", "Non", "En partie"] },
+        Q_DISPO
+      ]
+    },
+    {
+      id: "medicale", nom: "Médicale", ouvert: true,
+      description: "Soins et prise en charge du personnel.",
+      questions: [Q_MOTIV, Q_EXP, Q_DISPO]
+    },
+    {
+      id: "scientifique", nom: "Scientifique", ouvert: true,
+      description: "Recherche et expérimentations.",
+      questions: [Q_MOTIV, Q_EXP, Q_DISPO]
+    },
+    {
+      id: "technique", nom: "Technique", ouvert: true,
+      description: "Maintenance et infrastructures.",
+      questions: [Q_MOTIV, Q_EXP, Q_DISPO]
+    },
+    {
+      id: "administratif", nom: "Administratif", ouvert: true,
+      description: "Gestion et organisation de l'Installation.",
+      questions: [Q_MOTIV, Q_EXP, Q_DISPO]
+    },
+    {
+      id: "externe", nom: "Externe (Division Alpha)", ouvert: true,
+      description: "Opérations extérieures.",
+      questions: [Q_MOTIV, Q_EXP, Q_DISPO]
+    },
+    {
+      id: "fim", nom: "FIM (Force d'intervention Mobile)", ouvert: true,
+      description: "Intervention rapide sur le terrain.",
+      questions: [Q_MOTIV, Q_EXP, Q_DISPO]
+    }
+  ];
+  // =====================================================
+
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const $ = (id) => document.getElementById(id);
+  const VIEWS = ["Home", "Membre", "Form", "Login", "Recruteur"];
+  const LS_NOM = "rh116_identifiant";
+
+  function showView(name) {
+    VIEWS.forEach(v => $("view" + v).classList.toggle("hidden", v !== name));
+    $("btnHome").classList.toggle("hidden", name === "Home");
+    window.scrollTo(0, 0);
+  }
+  function showMsg(el, text, type) { el.textContent = text; el.className = "msg " + type; }
+  function lireNom() { try { return localStorage.getItem(LS_NOM) || ""; } catch (e) { return ""; } }
+  function ecrireNom(v) {
+    try { v ? localStorage.setItem(LS_NOM, v) : localStorage.removeItem(LS_NOM); } catch (e) {}
+  }
+  function nomRec(id) {
+    const r = RECRUTEMENTS.find(x => x.id === id);
+    return r ? r.nom : id;
+  }
+
+  // ---------- Navigation ----------
+  $("btnHome").onclick = () => showView("Home");
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showView(b.dataset.go));
+  $("backToMembre").onclick = () => showView("Membre");
+
+  // =====================================================
+  //  MEMBRE
+  // =====================================================
+  $("btnMembre").onclick = () => { renderRecGrid(); showView("Membre"); };
+
+  function renderRecGrid() {
+    const grid = $("recGrid");
+    grid.innerHTML = "";
+    RECRUTEMENTS.forEach(r => {
+      const ferme = r.ouvert === false;
+      const card = document.createElement("div");
+      card.className = "rec-card" + (ferme ? " closed" : "");
+      const h = document.createElement("h3");
+      h.textContent = r.nom;
+      const p = document.createElement("p");
+      p.className = "meta";
+      p.textContent = r.description || "";
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = ferme ? "Recrutement fermé" : "Postuler";
+      b.disabled = ferme;
+      b.onclick = () => ouvrirFormulaire(r);
+      card.append(h, p, b);
+      grid.append(card);
+    });
+  }
+
+  let recCourant = null;
+
+  function champ(label, input) {
+    const wrap = document.createElement("div");
+    const l = document.createElement("label");
+    l.htmlFor = input.id;
+    l.textContent = label;
+    wrap.append(l, input);
+    return wrap;
+  }
+
+  function ouvrirFormulaire(r) {
+    recCourant = r;
+    $("formTitle").textContent = "Candidature : " + r.nom;
+    $("formDesc").textContent = r.description || "";
+    $("msgCandidature").className = "msg";
+    const zone = $("formFields");
+    zone.innerHTML = "";
+
+    const pseudo = document.createElement("input");
+    pseudo.id = "f_pseudo"; pseudo.required = true; pseudo.maxLength = 50;
+    const discord = document.createElement("input");
+    discord.id = "f_discord"; discord.required = true; discord.maxLength = 50;
+    const age = document.createElement("input");
+    age.id = "f_age"; age.type = "number"; age.min = 5; age.max = 99;
+
+    const row = document.createElement("div");
+    row.className = "row";
+    row.append(champ("Pseudo Roblox *", pseudo), champ("Pseudo Discord *", discord));
+    zone.append(row, champ("Âge", age));
+
+    r.questions.forEach((q, i) => {
+      let input;
+      if (q.type === "textarea") {
+        input = document.createElement("textarea");
+        input.maxLength = 2000;
+      } else if (q.type === "select") {
+        input = document.createElement("select");
+        input.add(new Option("Choisir…", ""));
+        (q.options || []).forEach(o => input.add(new Option(o, o)));
+      } else {
+        input = document.createElement("input");
+        input.maxLength = 300;
+        if (q.type === "number") input.type = "number";
+      }
+      input.id = "q_" + i;
+      input.required = q.required !== false;
+      zone.append(champ(q.label + (input.required ? " *" : ""), input));
+    });
+
+    showView("Form");
+  }
+
+  $("formCandidature").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!recCourant) return;
+    const btn = $("btnEnvoyer");
+    btn.disabled = true;
+
+    const reponses = recCourant.questions.map((q, i) => ({
+      question: q.label,
+      reponse: $("q_" + i).value.trim()
+    }));
+    const ageVal = $("f_age").value;
+
+    const { error } = await db.from("candidatures").insert({
+      pseudo_roblox: $("f_pseudo").value.trim(),
+      discord: $("f_discord").value.trim(),
+      age: ageVal ? parseInt(ageVal, 10) : null,
+      poste: recCourant.id,
+      reponses: reponses
+    });
+
+    btn.disabled = false;
+    if (error) {
+      console.error(error);
+      showMsg($("msgCandidature"), "Erreur : " + error.message, "err");
+    } else {
+      showMsg($("msgCandidature"), "Candidature envoyée. Le service RH te contactera sur Discord.", "ok");
+      $("formCandidature").reset();
+    }
+  });
+
+  // =====================================================
+  //  RECRUTEUR
+  // =====================================================
+  let candidatures = [];
+  let filtreRec = "toutes";
+  let filtreStatut = "en_attente";
+
+  $("btnRecruteur").onclick = async () => {
+    const { data } = await db.auth.getSession();
+    if (data.session && lireNom()) {
+      ouvrirDashboard();
+    } else {
+      $("msgLogin").className = "msg";
+      showView("Login");
+    }
+  };
+
+  $("formLogin").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nom = $("identifiant").value.trim();
+    const { error } = await db.auth.signInWithPassword({
+      email: RECRUITER_EMAIL,
+      password: $("password").value
+    });
+    if (error) {
+      showMsg($("msgLogin"), "Connexion impossible : " + error.message, "err");
+      return;
+    }
+    ecrireNom(nom);
+    $("formLogin").reset();
+    $("msgLogin").className = "msg";
+    ouvrirDashboard();
+  });
+
+  $("btnLogout").onclick = async () => {
+    await db.auth.signOut();
+    ecrireNom("");
+    showView("Home");
+  };
+
+  async function ouvrirDashboard() {
+    $("nomRecruteur").textContent = lireNom();
+    showView("Recruteur");
+    await chargerCandidatures();
+  }
+
+  async function chargerCandidatures() {
+    const { data, error } = await db
+      .from("candidatures")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) {
+      $("liste").textContent = "Erreur : " + error.message;
+      return;
+    }
+    candidatures = data;
+    renderDashboard();
+  }
+
+  function renderDashboard() {
+    // Chips des recrutements
+    const chipsRec = $("chipsRec");
+    chipsRec.innerHTML = "";
+    const attente = (id) => candidatures.filter(c =>
+      (id === "toutes" || c.poste === id) && c.statut === "en_attente").length;
+
+    const listeRec = [{ id: "toutes", nom: "Tous les recrutements" }, ...RECRUTEMENTS];
+    listeRec.forEach(r => {
+      const b = document.createElement("button");
+      b.textContent = r.nom + " (" + attente(r.id) + ")";
+      b.className = filtreRec === r.id ? "active" : "";
+      b.onclick = () => { filtreRec = r.id; renderDashboard(); };
+      chipsRec.append(b);
+    });
+
+    // Onglets par statut
+    const dansRec = candidatures.filter(c => filtreRec === "toutes" || c.poste === filtreRec);
+    const chipsStatut = $("chipsStatut");
+    chipsStatut.innerHTML = "";
+    [
+      ["en_attente", "En attente"],
+      ["accepte", "Acceptées"],
+      ["refuse", "Refusées"]
+    ].forEach(([s, label]) => {
+      const n = dansRec.filter(c => c.statut === s).length;
+      const b = document.createElement("button");
+      b.textContent = label + " (" + n + ")";
+      b.className = "s-" + s + (filtreStatut === s ? " active" : "");
+      b.onclick = () => { filtreStatut = s; renderDashboard(); };
+      chipsStatut.append(b);
+    });
+
+    // Liste
+    const liste = $("liste");
+    liste.innerHTML = "";
+    const items = dansRec.filter(c => c.statut === filtreStatut);
+    if (!items.length) {
+      const vide = document.createElement("p");
+      vide.className = "meta";
+      vide.textContent = "Aucune candidature ici.";
+      liste.append(vide);
+      return;
+    }
+    items.forEach(c => liste.append(carte(c)));
+  }
+
+  function carte(c) {
+    const box = document.createElement("div");
+    box.className = "cand";
+
+    const head = document.createElement("div");
+    head.className = "cand-head";
+    const nom = document.createElement("strong");
+    nom.textContent = c.pseudo_roblox + " · " + nomRec(c.poste);
+    const badge = document.createElement("span");
+    badge.className = "badge " + c.statut;
+    badge.textContent = { en_attente: "En attente", accepte: "Acceptée", refuse: "Refusée" }[c.statut] || c.statut;
+    head.append(nom, badge);
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent =
+      "Discord : " + c.discord +
+      " · Âge : " + (c.age ?? "?") +
+      " · Reçue le " + new Date(c.created_at).toLocaleString("fr-FR");
+
+    const qa = document.createElement("div");
+    qa.className = "qa";
+    const reponses = Array.isArray(c.reponses) ? c.reponses : [];
+    if (c.motivation) reponses.unshift({ question: "Motivation", reponse: c.motivation });
+    reponses.forEach(x => {
+      const q = document.createElement("div");
+      q.className = "q";
+      q.textContent = x.question;
+      const r = document.createElement("div");
+      r.className = "r";
+      r.textContent = x.reponse;
+      qa.append(q, r);
+    });
+
+    box.append(head, meta, qa);
+
+    if (c.statut !== "en_attente" && c.traite_par) {
+      const t = document.createElement("div");
+      t.className = "meta";
+      t.textContent = "Traitée par " + c.traite_par +
+        (c.traite_le ? " le " + new Date(c.traite_le).toLocaleString("fr-FR") : "");
+      box.append(t);
+    }
+
+    const note = document.createElement("textarea");
+    note.placeholder = "Note RH (interne)";
+    note.style.minHeight = "60px";
+    note.style.marginTop = "10px";
+    note.value = c.note_rh || "";
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const bouton = (txt, cls, fn) => {
+      const b = document.createElement("button");
+      b.className = cls; b.textContent = txt; b.onclick = fn;
+      actions.append(b);
+    };
+    if (c.statut === "en_attente") {
+      bouton("Accepter", "a", () => majCandidature(c.id, { statut: "accepte", note_rh: note.value }));
+      bouton("Refuser", "r", () => majCandidature(c.id, { statut: "refuse", note_rh: note.value }));
+    } else {
+      bouton("Remettre en attente", "w", () => majCandidature(c.id, { statut: "en_attente", note_rh: note.value }));
+    }
+    bouton("Enregistrer la note", "n", () => majCandidature(c.id, { note_rh: note.value }));
+
+    box.append(note, actions);
+    return box;
+  }
+
+  async function majCandidature(id, champs) {
+    if (champs.statut) {
+      const attente = champs.statut === "en_attente";
+      champs.traite_par = attente ? null : lireNom();
+      champs.traite_le = attente ? null : new Date().toISOString();
+    }
+    const { error } = await db.from("candidatures").update(champs).eq("id", id);
+    if (error) {
+      alert("Erreur : " + error.message);
+    } else {
+      chargerCandidatures();
+    }
+  }
+</script>
+</body>
+</html>
