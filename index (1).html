@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recrutement | Installation N°116</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #0e1116;
+    --card: #171b22;
+    --border: #2a303b;
+    --text: #e6e9ef;
+    --muted: #8b93a1;
+    --accent: #3b82f6;
+    --ok: #22c55e;
+    --ko: #ef4444;
+    --wait: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    border-bottom: 1px solid var(--border); padding: 16px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 1.1rem; letter-spacing: .05em; }
+  header h1 span { color: var(--accent); }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px; }
+  .hidden { display: none !important; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 20px;
+  }
+  h2 { margin-top: 0; }
+  h3 { margin: 0 0 6px; }
+  label { display: block; margin: 14px 0 6px; font-size: .9rem; color: var(--muted); }
+  input, select, textarea {
+    width: 100%; padding: 10px 12px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font: inherit;
+  }
+  textarea { min-height: 100px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); }
+
+  .btn {
+    background: var(--accent); color: #fff; border: 0; padding: 11px 20px;
+    border-radius: 8px; cursor: pointer; font: inherit; margin-top: 18px;
+  }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.secondary { background: var(--border); }
+  .btn.danger { background: var(--ko); }
+  .btn.sm { padding: 6px 12px; margin-top: 0; font-size: .9rem; }
+  .ghost, .back {
+    background: none; border: 1px solid var(--border); color: var(--text);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit;
+  }
+  .back { margin-bottom: 16px; }
+
+  .msg { margin-top: 14px; padding: 10px 14px; border-radius: 8px; display: none; }
+  .msg.ok { display: block; background: #14301f; color: var(--ok); }
+  .msg.err { display: block; background: #3a1717; color: var(--ko); }
+  .meta { color: var(--muted); font-size: .85rem; }
+
+  /* Accueil */
+  .hero { text-align: center; padding: 8vh 0; }
+  .title { font-size: clamp(2.2rem, 7vw, 4rem); margin: 0 0 40px; }
+  .choices { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+  .big {
+    background: var(--card); color: var(--text); border: 2px solid var(--border);
+    border-radius: 14px; padding: 26px 40px; font-size: 1.25rem; font-weight: 600;
+    cursor: pointer; min-width: 260px; transition: .15s;
+  }
+  .big:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+  /* Départements / rôles */
+  .rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .rec-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; display: flex; flex-direction: column;
+  }
+  .rec-card p { flex: 1; margin: 0; }
+  .rec-card.closed { opacity: .6; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+
+  /* Panel staff */
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .topbar .btn { margin: 0; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .chips button {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 14px; border-radius: 99px; cursor: pointer; font: inherit;
+  }
+  .chips button.active { border-color: var(--accent); color: var(--accent); }
+  .chips button.s-accepte.active { border-color: var(--ok); color: var(--ok); }
+  .chips button.s-refuse.active { border-color: var(--ko); color: var(--ko); }
+  .chips button.s-en_attente.active { border-color: var(--wait); color: var(--wait); }
+
+  .cand, .item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+  .cand-head, .item-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cand-head strong { font-size: 1.05rem; }
+  .badge { padding: 3px 10px; border-radius: 99px; font-size: .8rem; font-weight: 600; }
+  .badge.en_attente { background: #3a2b0c; color: var(--wait); }
+  .badge.accepte { background: #14301f; color: var(--ok); }
+  .badge.refuse { background: #3a1717; color: var(--ko); }
+  .tag { font-size: .75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+  .qa { margin: 12px 0; }
+  .qa .q { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+  .qa .r { white-space: pre-wrap; }
+  .actions, .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .actions button { padding: 8px 14px; border-radius: 8px; border: 0; cursor: pointer; color: #fff; font: inherit; }
+  .actions .a { background: var(--ok); }
+  .actions .r { background: var(--ko); }
+  .actions .w { background: var(--wait); }
+  .actions .n { background: var(--border); }
+
+  .qedit { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; background: var(--bg); }
+  .checks { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0; }
+  .checks label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text); }
+  .checks input { width: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>INSTALLATION <span>N°116</span> · RESSOURCES HUMAINES</h1>
+  <button id="btnHome" class="ghost hidden">Accueil</button>
+</header>
+
+<main>
+
+  <!-- ACCUEIL -->
+  <section id="viewHome" class="hero">
+    <h2 class="title">Qui êtes-vous ?</h2>
+    <div class="choices">
+      <button class="big" id="btnMembre">Membre de la fondation</button>
+      <button class="big" id="btnRecruteur">Recruteur</button>
+    </div>
+  </section>
+
+  <!-- MEMBRE : départements -->
+  <section id="viewDepartements" class="hidden">
+    <button class="back" data-go="Home">← Retour</button>
+    <h2>Départements</h2>
+    <div id="depGrid" class="rec-grid"></div>
+  </section>
+
+  <!-- MEMBRE : rôles d'un département -->
+  <section id="viewRoles" class="hidden">
+    <button class="back" data-go="Departements">← Retour aux départements</button>
+    <h2 id="rolesTitle"></h2>
+    <div id="roleGrid" class="rec-grid"></div>
+  </section>
+
+  <!-- MEMBRE : formulaire -->
+  <section id="viewForm" class="hidden">
+    <button class="back" data-go="Roles">← Retour aux rôles</button>
+    <div class="card">
+      <h2 id="formTitle"></h2>
+      <p id="formDesc" class="meta"></p>
+      <form id="formCandidature">
+        <div id="formFields"></div>
+        <button class="btn" id="btnEnvoyer" type="submit">Envoyer ma candidature</button>
+        <div id="msgCandidature" class="msg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- RECRUTEUR : connexion -->
+  <section id="viewLogin" class="hidden">
+    <button class="back" data-go="Home">← Retour</button>
+    <div class="card" style="max-width:440px;margin:0 auto">
+      <h2>Espace recruteur</h2>
+      <form id="formLogin">
+        <label for="identifiant">Identifiant</label>
+        <input id="identifiant" required maxlength="50" autocomplete="username">
+        <p class="meta">Première connexion : écris ton pseudo Roblox, puis tu choisiras ton identifiant.</p>
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" required autocomplete="current-password">
+        <button class="btn" type="submit">Se connecter</button>
+        <div id="msgLogin" class="msg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- RECRUTEUR : choix de l'identifiant (1re connexion) -->
+  <section id="viewIdentifiant" class="hidden">
+    <div class="card" style="max-width:440px;margin:0 auto">
+      <h2>Choisis ton identifiant</h2>
+      <p class="meta">3 à 30 caractères : lettres, chiffres, _ . - (sans espace). Tu ne pourras plus le changer.</p>
+      <form id="formIdent">
+        <label for="newIdent">Identifiant</label>
+        <input id="newIdent" required maxlength="30" autocomplete="off">
+        <button class="btn" type="submit">Valider</button>
+        <div id="msgIdent" class="msg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- RECRUTEUR : panel -->
+  <section id="viewPanel" class="hidden">
+    <div class="topbar">
+      <div>
+        <div>Connecté : <strong id="nomPanel"></strong></div>
+        <div class="meta" id="infoPanel"></div>
+      </div>
+      <button class="btn secondary" id="btnLogout">Se déconnecter</button>
+    </div>
+    <div id="tabs" class="chips"></div>
+    <div id="panelBody"></div>
+  </section>
+
+</main>
+
+<script>
+  // =====================================================
+  //  CONFIG
+  // =====================================================
+  const SUPABASE_URL = "https://rjbzaoljigrqijsgqyac.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_OaUq9HBvmrPU_JTU6V3O6A_e9aJ9w5J";
+  const ADMIN_EMAIL = "admin@installation116.com";   // compte créé dans Supabase
+  const ADMIN_IDENT = "admin";                        // identifiant tapé pour se connecter en admin
+  // =====================================================
+
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const $ = (id) => document.getElementById(id);
+  const VIEWS = ["Home", "Departements", "Roles", "Form", "Login", "Identifiant", "Panel"];
+  const LS_TOKEN = "rh116_token";
+  const LABELS = { en_attente: "En attente", accepte: "Acceptée", refuse: "Refusée" };
+
+  function showView(name) {
+    VIEWS.forEach(v => $("view" + v).classList.toggle("hidden", v !== name));
+    $("btnHome").classList.toggle("hidden", name === "Home");
+    window.scrollTo(0, 0);
+  }
+  function showMsg(el, text, type) { el.textContent = text; el.className = "msg " + type; }
+  function lireToken() { try { return localStorage.getItem(LS_TOKEN) || ""; } catch (e) { return ""; } }
+  function ecrireToken(v) {
+    try { v ? localStorage.setItem(LS_TOKEN, v) : localStorage.removeItem(LS_TOKEN); } catch (e) {}
+  }
+
+  // Petit constructeur de DOM (tout le texte passe par textContent : pas d'injection possible)
+  function h(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    let val;
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === "class") e.className = v;
+      else if (k === "text") e.textContent = v;
+      else if (k === "value") val = v;
+      else if (k === "style") e.style.cssText = v;
+      else e[k] = v;
+    }
+    kids.flat(Infinity).forEach(c => {
+      if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : String(c));
+    });
+    if (val !== undefined) e.value = val;
+    return e;
+  }
+  function champ(label, input) {
+    return h("div", {}, h("label", { htmlFor: input.id, text: label }), input);
+  }
+  const fmt = (d) => new Date(d).toLocaleString("fr-FR");
+
+  // ---------- Navigation ----------
+  $("btnHome").onclick = () => showView("Home");
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showView(b.dataset.go));
+
+  // =====================================================
+  //  MEMBRE
+  // =====================================================
+  let DEPS = [], FORMS = [];
+  let fCourant = null;
+
+  async function chargerPublic() {
+    const [d, f] = await Promise.all([
+      db.from("departements").select("*").order("ordre").order("nom"),
+      db.from("formulaires").select("*").order("nom")
+    ]);
+    if (d.error) throw new Error(d.error.message);
+    if (f.error) throw new Error(f.error.message);
+    DEPS = d.data; FORMS = f.data;
+  }
+
+  $("btnMembre").onclick = async () => {
+    const grid = $("depGrid");
+    grid.replaceChildren(h("p", { class: "meta", text: "Chargement…" }));
+    showView("Departements");
+    try { await chargerPublic(); renderDepsMembre(); }
+    catch (e) { grid.replaceChildren(h("p", { class: "meta", text: "Erreur : " + e.message })); }
+  };
+
+  function renderDepsMembre() {
+    const grid = $("depGrid");
+    grid.replaceChildren();
+    if (!DEPS.length) grid.append(h("p", { class: "meta", text: "Aucun département pour l'instant." }));
+    DEPS.forEach(d => {
+      const n = FORMS.filter(f => f.departement_id === d.id && f.ouvert).length;
+      grid.append(h("div", { class: "rec-card" },
+        h("h3", { text: d.nom }),
+        h("p", { class: "meta", text: n + " recrutement" + (n > 1 ? "s" : "") + " ouvert" + (n > 1 ? "s" : "") }),
+        h("button", { class: "btn", text: "Voir les rôles", onclick: () => ouvrirRoles(d) })
+      ));
+    });
+  }
+
+  function ouvrirRoles(d) {
+    $("rolesTitle").textContent = d.nom;
+    const grid = $("roleGrid");
+    grid.replaceChildren();
+    const liste = FORMS.filter(f => f.departement_id === d.id);
+    if (!liste.length) grid.append(h("p", { class: "meta", text: "Aucun rôle pour l'instant dans ce département." }));
+    liste.forEach(f => grid.append(h("div", { class: "rec-card" + (f.ouvert ? "" : " closed") },
+      h("h3", { text: f.nom }),
+      h("p", { class: "meta", text: f.description || "" }),
+      h("button", {
+        class: "btn", text: f.ouvert ? "Postuler" : "Recrutement fermé",
+        disabled: !f.ouvert, onclick: () => ouvrirFormulaire(f)
+      })
+    )));
+    showView("Roles");
+  }
+
+  function ouvrirFormulaire(f) {
+    fCourant = f;
+    $("formTitle").textContent = "Candidature : " + f.nom;
+    $("formDesc").textContent = f.description || "";
+    $("msgCandidature").className = "msg";
+    const zone = $("formFields");
+    zone.replaceChildren();
+
+    const pseudo = h("input", { id: "f_pseudo", required: true, maxLength: 50 });
+    const discord = h("input", { id: "f_discord", required: true, maxLength: 50 });
+    const age = h("input", { id: "f_age", type: "number", min: 5, max: 99 });
+    zone.append(
+      h("div", { class: "row" }, champ("Pseudo Roblox *", pseudo), champ("Pseudo Discord *", discord)),
+      champ("Âge", age)
+    );
+
+    (f.questions || []).forEach((q, i) => {
+      let input;
+      if (q.type === "textarea") {
+        input = h("textarea", { maxLength: 2000 });
+      } else if (q.type === "select") {
+        input = h("select", {}, h("option", { value: "", text: "Choisir…" }),
+          (q.options || []).map(o => h("option", { value: o, text: o })));
+      } else {
+        input = h("input", { maxLength: 300, type: q.type === "number" ? "number" : "text" });
+      }
+      input.id = "q_" + i;
+      input.required = q.required !== false;
+      zone.append(champ(q.label + (input.required ? " *" : ""), input));
+    });
+    showView("Form");
+  }
+
+  $("formCandidature").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!fCourant) return;
+    const btn = $("btnEnvoyer");
+    btn.disabled = true;
+    const reponses = (fCourant.questions || []).map((q, i) => ({
+      question: q.label,
+      reponse: $("q_" + i).value.trim()
+    }));
+    const ageVal = $("f_age").value;
+    const { error } = await db.from("candidatures").insert({
+      pseudo_roblox: $("f_pseudo").value.trim(),
+      discord: $("f_discord").value.trim(),
+      age: ageVal ? parseInt(ageVal, 10) : null,
+      poste: fCourant.nom,
+      formulaire_id: fCourant.id,
+      reponses: reponses
+    });
+    btn.disabled = false;
+    if (error) {
+      showMsg($("msgCandidature"), error.message, "err");
+    } else {
+      showMsg($("msgCandidature"), "Candidature envoyée. Le service RH te contactera sur Discord.", "ok");
+      $("formCandidature").reset();
+    }
+  });
+
+  // =====================================================
+  //  RECRUTEUR : connexion
+  // =====================================================
+  let S = null; // { type: "admin" | "dgd", token, identifiant, pseudo, nomRP, prenomRP, deps }
+
+  function profil(d, token) {
+    return {
+      type: "dgd", token, identifiant: d.identifiant, pseudo: d.pseudo_roblox,
+      nomRP: d.nom_rp, prenomRP: d.prenom_rp, deps: d.departements || []
+    };
+  }
+
+  $("btnRecruteur").onclick = async () => {
+    const { data } = await db.auth.getSession();
+    if (data.session && data.session.user.email === ADMIN_EMAIL) {
+      S = { type: "admin", token: null, deps: null };
+      return ouvrirPanel();
+    }
+    const t = lireToken();
+    if (t) {
+      const r = await db.rpc("dgd_session", { p_token: t });
+      if (r.data && r.data.ok) {
+        S = profil(r.data, t);
+        return r.data.identifiant ? ouvrirPanel() : showView("Identifiant");
+      }
+      ecrireToken("");
+    }
+    $("msgLogin").className = "msg";
+    showView("Login");
+  };
+
+  $("formLogin").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const ident = $("identifiant").value.trim();
+    const mdp = $("password").value;
+    const msg = $("msgLogin");
+
+    if (ident.toLowerCase() === ADMIN_IDENT) {
+      const { error } = await db.auth.signInWithPassword({ email: ADMIN_EMAIL, password: mdp });
+      if (error) { showMsg(msg, "Identifiant ou mot de passe incorrect.", "err"); return; }
+      ecrireToken("");
+      S = { type: "admin", token: null, deps: null };
+    } else {
+      await db.auth.signOut(); // coupe une éventuelle session admin du navigateur
+      const { data, error } = await db.rpc("dgd_login", { p_ident: ident, p_mdp: mdp });
+      if (error || !data || !data.ok) {
+        showMsg(msg, (data && data.erreur) || (error && error.message) || "Connexion impossible.", "err");
+        return;
+      }
+      ecrireToken(data.token);
+      S = profil(data, data.token);
+    }
+    $("formLogin").reset();
+    msg.className = "msg";
+    if (S.type === "dgd" && !S.identifiant) showView("Identifiant");
+    else ouvrirPanel();
+  });
+
+  $("formIdent").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const ident = $("newIdent").value.trim();
+    const { error } = await db.rpc("dgd_choisir_identifiant", { p_token: S.token, p_ident: ident });
+    if (error) { showMsg($("msgIdent"), error.message, "err"); return; }
+    S.identifiant = ident;
+    $("formIdent").reset();
+    $("msgIdent").className = "msg";
+    ouvrirPanel();
+  });
+
+  async function deconnexion() {
+    if (S && S.type === "dgd") {
+      try { await db.rpc("dgd_deconnexion", { p_token: S.token }); } catch (e) {}
+    }
+    await db.auth.signOut();
+    ecrireToken("");
+    S = null;
+    showView("Home");
+  }
+  $("btnLogout").onclick = deconnexion;
+
+  // Appels serveur
+  async function rpc(nom, args = {}) {
+    const { data, error } = await db.rpc(nom, { p_token: S && S.type === "dgd" ? S.token : null, ...args });
+    if (error) {
+      if (/Session expirée/.test(error.message)) await deconnexion();
+      throw new Error(error.message);
+    }
+    return data;
+  }
+  async function admin(nom, args = {}) {
+    const { data, error } = await db.rpc(nom, args);
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  async function agir(fn) { try { await fn(); } catch (e) { alert(e.message); } }
+
+  // =====================================================
+  //  PANEL
+  // =====================================================
+  const D = { deps: [], forms: [], cands: [], bl: [], comptes: [] };
+  let onglet = "cand";
+  let fDep = "toutes", fStatut = "en_attente";
+  let editor = null;
+  let blPre = { pseudo: "", dep: "", form: "", raison: "" };
+  let editCompte = null;
+  let nc = { pseudo: "", discord: "", nom: "", prenom: "", mdp: "", deps: [] };
+
+  const mesDeps = () => S.type === "admin" ? D.deps : D.deps.filter(d => S.deps.includes(d.id));
+
+  async function chargerPanel() {
+    const [d, f, c, b] = await Promise.all([
+      db.from("departements").select("*").order("ordre").order("nom"),
+      db.from("formulaires").select("*").order("nom"),
+      rpc("dgd_candidatures"),
+      rpc("dgd_blacklist_liste")
+    ]);
+    if (d.error) throw new Error(d.error.message);
+    if (f.error) throw new Error(f.error.message);
+    D.deps = d.data; D.forms = f.data; D.cands = c || []; D.bl = b || [];
+    if (S.type === "admin") D.comptes = await admin("admin_liste_dgd");
+  }
+  async function rechargerForms() {
+    const r = await db.from("formulaires").select("*").order("nom");
+    if (r.error) throw new Error(r.error.message);
+    D.forms = r.data;
+  }
+  async function rechargerDeps() {
+    const r = await db.from("departements").select("*").order("ordre").order("nom");
+    if (r.error) throw new Error(r.error.message);
+    D.deps = r.data;
+  }
+
+  async function ouvrirPanel() {
+    $("nomPanel").textContent = S.type === "admin" ? "Admin" : S.identifiant;
+    $("infoPanel").textContent = S.type === "admin" ? "Accès complet" : (S.prenomRP + " " + S.nomRP + " · DGD");
+    onglet = "cand"; editor = null; editCompte = null;
+    showView("Panel");
+    $("panelBody").replaceChildren(h("p", { class: "meta", text: "Chargement…" }));
+    try { await chargerPanel(); renderPanel(); }
+    catch (e) { $("panelBody").replaceChildren(h("p", { class: "meta", text: "Erreur : " + e.message })); }
+  }
+
+  function renderPanel() {
+    const attente = D.cands.filter(c => c.statut === "en_attente").length;
+    const tabs = [["cand", "Candidatures (" + attente + ")"], ["forms", "Formulaires"], ["black", "Blacklist"]];
+    if (S.type === "admin") tabs.push(["deps", "Départements"], ["comptes", "Comptes DGD"]);
+    $("tabs").replaceChildren(...tabs.map(([k, l]) => h("button", {
+      class: onglet === k ? "active" : "", text: l,
+      onclick: () => { onglet = k; editor = null; editCompte = null; renderPanel(); }
+    })));
+    const body = $("panelBody");
+    body.replaceChildren();
+    ({ cand: renderCand, forms: renderForms, black: renderBlack, deps: renderDepartements, comptes: renderComptes })[onglet](body);
+  }
+
+  // ---------- Candidatures ----------
+  function renderCand(body) {
+    const mes = mesDeps();
+    const nb = (id) => D.cands.filter(c => (id === "toutes" || c.departement_id === id) && c.statut === "en_attente").length;
+
+    body.append(h("div", { class: "chips" },
+      [{ id: "toutes", nom: "Tous" }, ...mes].map(d => h("button", {
+        class: fDep === d.id ? "active" : "", text: d.nom + " (" + nb(d.id) + ")",
+        onclick: () => { fDep = d.id; renderPanel(); }
+      }))
+    ));
+
+    const dansDep = D.cands.filter(c => fDep === "toutes" || c.departement_id === fDep);
+    body.append(h("div", { class: "chips" },
+      [["en_attente", "En attente"], ["accepte", "Acceptées"], ["refuse", "Refusées"]].map(([s, l]) => h("button", {
+        class: "s-" + s + (fStatut === s ? " active" : ""),
+        text: l + " (" + dansDep.filter(c => c.statut === s).length + ")",
+        onclick: () => { fStatut = s; renderPanel(); }
+      }))
+    ));
+
+    const items = dansDep.filter(c => c.statut === fStatut);
+    if (!items.length) body.append(h("p", { class: "meta", text: "Aucune candidature ici." }));
+    items.forEach(c => body.append(carte(c)));
+  }
+
+  function carte(c) {
+    const note = h("textarea", { placeholder: "Note RH (interne)", value: c.note_rh || "", style: "min-height:60px;margin-top:10px" });
+    const reps = (Array.isArray(c.reponses) ? c.reponses : []).slice();
+    if (c.motivation) reps.unshift({ question: "Motivation", reponse: c.motivation });
+    const traiter = (statut) => agir(async () => {
+      await rpc("dgd_traiter", { p_id: c.id, p_statut: statut, p_note: note.value });
+      D.cands = await rpc("dgd_candidatures");
+      renderPanel();
+    });
+    const btn = (cls, txt, fn) => h("button", { class: cls, text: txt, onclick: fn });
+
+    return h("div", { class: "cand" },
+      h("div", { class: "cand-head" },
+        h("strong", { text: c.pseudo_roblox + " · " + c.poste }),
+        h("span", { class: "badge " + c.statut, text: LABELS[c.statut] || c.statut })),
+      h("div", { class: "meta", text: "Discord : " + c.discord + " · Âge : " + (c.age ?? "?") + " · Reçue le " + fmt(c.created_at) }),
+      h("div", { class: "qa" }, reps.map(x => [h("div", { class: "q", text: x.question }), h("div", { class: "r", text: x.reponse })])),
+      c.statut !== "en_attente" && c.traite_par
+        ? h("div", { class: "meta", text: "Traitée par " + c.traite_par + (c.traite_le ? " le " + fmt(c.traite_le) : "") }) : null,
+      note,
+      h("div", { class: "actions" },
+        c.statut === "en_attente"
+          ? [btn("a", "Accepter", () => traiter("accepte")), btn("r", "Refuser", () => traiter("refuse"))]
+          : btn("w", "Remettre en attente", () => traiter("en_attente")),
+        btn("n", "Enregistrer la note", () => traiter(null)),
+        c.departement_id ? btn("n", "Blacklister", () => {
+          blPre = { pseudo: c.pseudo_roblox, dep: c.departement_id, form: c.formulaire_id || "", raison: "" };
+          onglet = "black"; renderPanel();
+        }) : null
+      )
+    );
+  }
+
+  // ---------- Formulaires ----------
+  const TYPES = [["text", "Réponse courte"], ["textarea", "Texte long"], ["number", "Nombre"], ["select", "Liste de choix"]];
+  const qVide = () => ({ label: "", type: "text", required: true, optionsTxt: "" });
+
+  function renderForms(body) {
+    if (editor) return renderEditor(body);
+    const mes = mesDeps();
+    if (!mes.length) { body.append(h("p", { class: "meta", text: "Aucun département ne t'est attribué." })); return; }
+
+    mes.forEach(d => {
+      body.append(h("div", { class: "item-head", style: "margin:18px 0 10px" },
+        h("h3", { text: d.nom, style: "margin:0" }),
+        h("button", {
+          class: "btn sm", text: "+ Nouveau formulaire (rôle)",
+          onclick: () => { editor = { id: null, dep: d.id, nom: "", description: "", ouvert: true, questions: [qVide()] }; renderPanel(); }
+        })));
+      const liste = D.forms.filter(f => f.departement_id === d.id);
+      if (!liste.length) body.append(h("p", { class: "meta", text: "Aucun formulaire dans ce département." }));
+      liste.forEach(f => body.append(h("div", { class: "item" },
+        h("div", { class: "item-head" },
+          h("strong", { text: f.nom }),
+          h("span", { class: "tag", text: f.ouvert ? "Ouvert" : "Fermé" })),
+        h("div", { class: "meta", text: (f.description || "") + " · " + (f.questions || []).length + " question(s)" }),
+        h("div", { class: "bar" },
+          h("button", { class: "btn sm", text: "Modifier", onclick: () => {
+            editor = {
+              id: f.id, dep: f.departement_id, nom: f.nom, description: f.description || "", ouvert: f.ouvert,
+              questions: (f.questions || []).map(q => ({
+                label: q.label || "", type: q.type || "text", required: q.required !== false,
+                optionsTxt: (q.options || []).join("\n")
+              }))
+            };
+            renderPanel();
+          } }),
+          h("button", { class: "btn secondary sm", text: f.ouvert ? "Fermer" : "Ouvrir", onclick: () => agir(async () => {
+            await rpc("dgd_enregistrer_formulaire", {
+              p_id: f.id, p_departement_id: f.departement_id, p_nom: f.nom,
+              p_description: f.description, p_ouvert: !f.ouvert, p_questions: f.questions
+            });
+            await rechargerForms(); renderPanel();
+          }) }),
+          h("button", { class: "btn danger sm", text: "Supprimer", onclick: () => {
+            if (!confirm("Supprimer le formulaire « " + f.nom + " » ? Les candidatures déjà reçues sont conservées.")) return;
+            agir(async () => { await rpc("dgd_supprimer_formulaire", { p_id: f.id }); await rechargerForms(); renderPanel(); });
+          } })
+        )
+      )));
+    });
+  }
+
+  function renderEditor(body) {
+    const ed = editor;
+    const dep = D.deps.find(d => d.id === ed.dep);
+    const bouger = (i, s) => { const t = ed.questions; [t[i], t[i + s]] = [t[i + s], t[i]]; renderPanel(); };
+
+    body.append(h("button", { class: "back", text: "← Retour aux formulaires", onclick: () => { editor = null; renderPanel(); } }));
+    body.append(h("div", { class: "card" },
+      h("h2", { text: (ed.id ? "Modifier" : "Nouveau") + " formulaire · " + (dep ? dep.nom : "") }),
+      champ("Nom du rôle * (ex : Marshal, CC, CMD UIR)", h("input", { id: "ed_nom", value: ed.nom, maxLength: 80, oninput: e => { ed.nom = e.target.value; } })),
+      champ("Description", h("textarea", { id: "ed_desc", value: ed.description, style: "min-height:70px", maxLength: 500, oninput: e => { ed.description = e.target.value; } })),
+      h("div", { class: "checks" }, h("label", {},
+        h("input", { type: "checkbox", checked: ed.ouvert, onchange: e => { ed.ouvert = e.target.checked; } }),
+        "Recrutement ouvert")),
+      h("h3", { text: "Questions", style: "margin-top:18px" }),
+      "Pseudo Roblox, Discord et âge sont déjà demandés automatiquement.",
+      h("div", { style: "margin-top:12px" }, ed.questions.map((q, i) => h("div", { class: "qedit" },
+        h("label", { text: "Question " + (i + 1), style: "margin-top:0" }),
+        h("input", { value: q.label, maxLength: 200, placeholder: "Texte de la question", oninput: e => { q.label = e.target.value; } }),
+        h("div", { class: "row" },
+          h("div", {}, h("label", { text: "Type de réponse" }),
+            h("select", { value: q.type, onchange: e => { q.type = e.target.value; renderPanel(); } },
+              TYPES.map(([v, l]) => h("option", { value: v, text: l })))),
+          h("div", { class: "checks" }, h("label", {},
+            h("input", { type: "checkbox", checked: q.required, onchange: e => { q.required = e.target.checked; } }),
+            "Obligatoire"))),
+        q.type === "select" ? h("div", {}, h("label", { text: "Choix (un par ligne)" }),
+          h("textarea", { value: q.optionsTxt, style: "min-height:80px", oninput: e => { q.optionsTxt = e.target.value; } })) : null,
+        h("div", { class: "bar" },
+          h("button", { class: "btn secondary sm", text: "↑", disabled: i === 0, onclick: () => bouger(i, -1) }),
+          h("button", { class: "btn secondary sm", text: "↓", disabled: i === ed.questions.length - 1, onclick: () => bouger(i, 1) }),
+          h("button", { class: "btn danger sm", text: "Supprimer la question", onclick: () => { ed.questions.splice(i, 1); renderPanel(); } }))
+      ))),
+      h("button", { class: "btn secondary sm", text: "+ Ajouter une question", onclick: () => { ed.questions.push(qVide()); renderPanel(); } }),
+      h("div", { class: "bar", style: "margin-top:20px" },
+        h("button", { class: "btn", text: "Enregistrer", style: "margin-top:0", onclick: enregistrerEditeur }),
+        h("button", { class: "btn secondary", text: "Annuler", style: "margin-top:0", onclick: () => { editor = null; renderPanel(); } }))
+    ));
+  }
+
+  async function enregistrerEditeur() {
+    const ed = editor;
+    if (!ed.nom.trim()) return alert("Donne un nom au rôle.");
+    const questions = [];
+    for (const [i, q] of ed.questions.entries()) {
+      const label = q.label.trim();
+      if (!label) return alert("La question " + (i + 1) + " est vide.");
+      const o = { label, type: q.type, required: q.required };
+      if (q.type === "select") {
+        o.options = q.optionsTxt.split("\n").map(s => s.trim()).filter(Boolean);
+        if (o.options.length < 2) return alert("La question " + (i + 1) + " doit avoir au moins 2 choix.");
+      }
+      questions.push(o);
+    }
+    await agir(async () => {
+      await rpc("dgd_enregistrer_formulaire", {
+        p_id: ed.id, p_departement_id: ed.dep, p_nom: ed.nom.trim(),
+        p_description: ed.description.trim(), p_ouvert: ed.ouvert, p_questions: questions
+      });
+      await rechargerForms();
+      editor = null;
+      renderPanel();
+    });
+  }
+
+  // ---------- Blacklist ----------
+  function renderBlack(body) {
+    const mes = mesDeps();
+    if (!mes.length) { body.append(h("p", { class: "meta", text: "Aucun département ne t'est attribué." })); return; }
+    if (!mes.find(d => d.id === blPre.dep)) { blPre.dep = mes[0].id; blPre.form = ""; }
+    const roles = D.forms.filter(f => f.departement_id === blPre.dep);
+
+    body.append(h("div", { class: "card" },
+      h("h3", { text: "Blacklister un membre" }),
+      h("div", { class: "row" },
+        champ("Pseudo Roblox", h("input", { id: "bl_pseudo", value: blPre.pseudo, maxLength: 50, oninput: e => { blPre.pseudo = e.target.value; } })),
+        champ("Département", h("select", { id: "bl_dep", value: blPre.dep, onchange: e => { blPre.dep = e.target.value; blPre.form = ""; renderPanel(); } },
+          mes.map(d => h("option", { value: d.id, text: d.nom }))))),
+      h("div", { class: "row" },
+        champ("Portée", h("select", { id: "bl_form", value: blPre.form, onchange: e => { blPre.form = e.target.value; } },
+          h("option", { value: "", text: "Tout le département" }),
+          roles.map(f => h("option", { value: f.id, text: "Rôle : " + f.nom })))),
+        champ("Raison", h("input", { id: "bl_raison", value: blPre.raison, maxLength: 200, oninput: e => { blPre.raison = e.target.value; } }))),
+      h("button", { class: "btn", text: "Blacklister", onclick: () => agir(async () => {
+        if (!blPre.pseudo.trim()) throw new Error("Entre un pseudo Roblox.");
+        await rpc("dgd_blacklist_ajouter", {
+          p_pseudo: blPre.pseudo.trim(), p_departement_id: blPre.dep,
+          p_formulaire_id: blPre.form || null, p_raison: blPre.raison.trim()
+        });
+        D.bl = await rpc("dgd_blacklist_liste");
+        blPre = { pseudo: "", dep: blPre.dep, form: "", raison: "" };
+        renderPanel();
+      }) })
+    ));
+
+    const liste = D.bl.filter(b => mes.some(d => d.id === b.departement_id));
+    body.append(h("h3", { text: "Membres blacklistés (" + liste.length + ")", style: "margin:18px 0 10px" }));
+    if (!liste.length) body.append(h("p", { class: "meta", text: "Personne n'est blacklisté." }));
+    liste.forEach(b => {
+      const dep = D.deps.find(d => d.id === b.departement_id);
+      const role = b.formulaire_id ? ((D.forms.find(f => f.id === b.formulaire_id) || {}).nom || "Rôle supprimé") : "Tout le département";
+      body.append(h("div", { class: "item" },
+        h("div", { class: "item-head" },
+          h("strong", { text: b.pseudo_roblox }),
+          h("button", { class: "btn danger sm", text: "Retirer", onclick: () => agir(async () => {
+            await rpc("dgd_blacklist_retirer", { p_id: b.id });
+            D.bl = await rpc("dgd_blacklist_liste"); renderPanel();
+          }) })),
+        h("div", { class: "meta", text: (dep ? dep.nom : "?") + " · " + role + (b.raison ? " · Raison : " + b.raison : "") }),
+        h("div", { class: "meta", text: "Ajouté par " + (b.ajoute_par || "?") + " le " + fmt(b.created_at) })
+      ));
+    });
+  }
+
+  // ---------- Admin : départements ----------
+  function renderDepartements(body) {
+    const nomIn = h("input", { id: "nd_nom", maxLength: 60, placeholder: "Nom du département" });
+    body.append(h("div", { class: "card" },
+      h("h3", { text: "Nouveau département" }), nomIn,
+      h("button", { class: "btn", text: "Ajouter", onclick: () => agir(async () => {
+        const nom = nomIn.value.trim();
+        if (!nom) throw new Error("Entre un nom.");
+        const ordre = D.deps.reduce((m, d) => Math.max(m, d.ordre || 0), 0) + 1;
+        const { error } = await db.from("departements").insert({ nom, ordre });
+        if (error) throw new Error(error.message);
+        await rechargerDeps(); renderPanel();
+      }) })
+    ));
+    D.deps.forEach(d => body.append(h("div", { class: "item" },
+      h("div", { class: "item-head" },
+        h("strong", { text: d.nom }),
+        h("div", { class: "bar", style: "margin-top:0" },
+          h("button", { class: "btn secondary sm", text: "Renommer", onclick: () => {
+            const n = prompt("Nouveau nom du département :", d.nom);
+            if (!n || !n.trim()) return;
+            agir(async () => {
+              const { error } = await db.from("departements").update({ nom: n.trim() }).eq("id", d.id);
+              if (error) throw new Error(error.message);
+              await rechargerDeps(); renderPanel();
+            });
+          } }),
+          h("button", { class: "btn danger sm", text: "Supprimer", onclick: () => {
+            if (!confirm("Supprimer « " + d.nom + " » ? Ses formulaires et sa blacklist seront supprimés.")) return;
+            agir(async () => {
+              const { error } = await db.from("departements").delete().eq("id", d.id);
+              if (error) throw new Error(error.message);
+              await chargerPanel(); renderPanel();
+            });
+          } })))
+    )));
+  }
+
+  // ---------- Admin : comptes DGD ----------
+  function checksDeps(sel) {
+    return h("div", { class: "checks" }, D.deps.map(d => h("label", {},
+      h("input", { type: "checkbox", checked: sel.includes(d.id), onchange: e => {
+        const i = sel.indexOf(d.id);
+        if (e.target.checked) { if (i < 0) sel.push(d.id); } else if (i >= 0) sel.splice(i, 1);
+      } }), d.nom)));
+  }
+
+  function renderComptes(body) {
+    const inp = (id, key, max) => h("input", { id, value: nc[key], maxLength: max, autocomplete: "off", oninput: e => { nc[key] = e.target.value; } });
+    body.append(h("div", { class: "card" },
+      h("h3", { text: "Créer un compte DGD" }),
+      h("div", { class: "row" }, champ("Pseudo Roblox *", inp("nc_pseudo", "pseudo", 50)), champ("Pseudo Discord *", inp("nc_discord", "discord", 50))),
+      h("div", { class: "row" }, champ("Nom RP *", inp("nc_nom", "nom", 50)), champ("Prénom RP *", inp("nc_prenom", "prenom", 50))),
+      champ("Mot de passe * (8 caractères minimum, à donner au DGD)", inp("nc_mdp", "mdp", 100)),
+      h("label", { text: "Départements gérés *" }),
+      checksDeps(nc.deps),
+      h("p", { class: "meta", text: "Le DGD choisira lui-même son identifiant à sa première connexion." }),
+      h("button", { class: "btn", text: "Créer le compte", onclick: () => agir(async () => {
+        if (![nc.pseudo, nc.discord, nc.nom, nc.prenom].every(x => x.trim())) throw new Error("Remplis tous les champs.");
+        if (!nc.deps.length) throw new Error("Choisis au moins un département.");
+        await admin("admin_creer_dgd", {
+          p_pseudo: nc.pseudo, p_discord: nc.discord, p_nom_rp: nc.nom, p_prenom_rp: nc.prenom,
+          p_mdp: nc.mdp, p_departements: nc.deps
+        });
+        nc = { pseudo: "", discord: "", nom: "", prenom: "", mdp: "", deps: [] };
+        D.comptes = await admin("admin_liste_dgd");
+        renderPanel();
+      }) })
+    ));
+
+    body.append(h("h3", { text: "Comptes DGD (" + D.comptes.length + ")", style: "margin:18px 0 10px" }));
+    D.comptes.forEach(c => {
+      const noms = (c.departements || []).map(id => (D.deps.find(d => d.id === id) || {}).nom).filter(Boolean).join(", ") || "aucun";
+      const enEdition = editCompte && editCompte.id === c.id;
+      body.append(h("div", { class: "item" },
+        h("div", { class: "item-head" },
+          h("strong", { text: c.prenom_rp + " " + c.nom_rp }),
+          h("div", { class: "bar", style: "margin-top:0" },
+            h("span", { class: "tag", text: c.identifiant ? "Identifiant : " + c.identifiant : "Identifiant pas encore choisi" }),
+            c.actif ? null : h("span", { class: "tag", text: "Désactivé" }))),
+        h("div", { class: "meta", text: "Roblox : " + c.pseudo_roblox + " · Discord : " + c.discord + " · Départements : " + noms }),
+        enEdition ? h("div", {}, checksDeps(editCompte.deps),
+          h("div", { class: "bar" },
+            h("button", { class: "btn sm", text: "Enregistrer", onclick: () => agir(async () => {
+              await admin("admin_maj_dgd", { p_id: c.id, p_departements: editCompte.deps, p_actif: c.actif });
+              editCompte = null; D.comptes = await admin("admin_liste_dgd"); renderPanel();
+            }) }),
+            h("button", { class: "btn secondary sm", text: "Annuler", onclick: () => { editCompte = null; renderPanel(); } }))) : null,
+        h("div", { class: "bar" },
+          h("button", { class: "btn secondary sm", text: "Départements", onclick: () => { editCompte = { id: c.id, deps: [...(c.departements || [])] }; renderPanel(); } }),
+          h("button", { class: "btn secondary sm", text: "Nouveau mot de passe", onclick: () => {
+            const m = prompt("Nouveau mot de passe pour " + c.prenom_rp + " " + c.nom_rp + " (8 caractères minimum) :");
+            if (!m) return;
+            agir(async () => { await admin("admin_mdp_dgd", { p_id: c.id, p_mdp: m }); alert("Mot de passe modifié."); });
+          } }),
+          h("button", { class: "btn secondary sm", text: c.actif ? "Désactiver" : "Réactiver", onclick: () => agir(async () => {
+            await admin("admin_maj_dgd", { p_id: c.id, p_departements: c.departements, p_actif: !c.actif });
+            D.comptes = await admin("admin_liste_dgd"); renderPanel();
+          }) }),
+          h("button", { class: "btn danger sm", text: "Supprimer", onclick: () => {
+            if (!confirm("Supprimer le compte de " + c.prenom_rp + " " + c.nom_rp + " ?")) return;
+            agir(async () => { await admin("admin_supprimer_dgd", { p_id: c.id }); D.comptes = await admin("admin_liste_dgd"); renderPanel(); });
+          } }))
+      ));
+    });
+  }
+</script>
+</body>
+</html>
